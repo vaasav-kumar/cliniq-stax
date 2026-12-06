@@ -37,6 +37,7 @@ export async function recordPurchaseAction(_prev: MedicineActionState, form: For
       unit: str(form, "unit"),
       quantity: str(form, "quantity"),
       unitCost: str(form, "unitCost"),
+      mrp: str(form, "mrp"),
       supplier: str(form, "supplier"),
       purchaseDate: str(form, "purchaseDate"),
       reorderLevel: str(form, "reorderLevel"),
@@ -62,8 +63,11 @@ export async function requestMedicineAction(patientId: number, _prev: MedicineAc
 }
 
 // Used by plain buttons, so failures go back to the patient page as a message.
-export async function dispenseAction(requestId: number, patientId: number): Promise<void> {
-  const result = await guarded("inventory:write", (clinicId, userId) => dispenseRequest(getDb(), clinicId, userId, requestId));
+export async function dispenseAction(requestId: number, patientId: number, form: FormData): Promise<void> {
+  const soldPrice = str(form, "soldPrice");
+  const result = await guarded("inventory:write", (clinicId, userId) =>
+    dispenseRequest(getDb(), clinicId, userId, requestId, soldPrice),
+  );
   if (!result.ok) redirect(`/patients/${patientId}?medError=${encodeURIComponent(result.error)}`);
   for (const p of [`/patients/${patientId}`, "/medicines", "/medicines/next-batch", "/"]) revalidatePath(p);
 }

@@ -28,7 +28,8 @@ export default async function AddMedicinesPage() {
             <div className="form-grid">
               <label>Quantity *<input name="quantity" type="number" min="0.001" step="any" required /></label>
               <label>Unit<input name="unit" defaultValue="unit" maxLength={20} placeholder="tablets, bottles, g" /></label>
-              <label>Cost per unit (₹) *<input name="unitCost" type="number" min="0" step="0.01" required /></label>
+              <label>Purchase price per unit (₹) *<input name="unitCost" type="number" min="0" step="0.01" required /></label>
+              <label>MRP per unit (₹)<input name="mrp" type="number" min="0" step="0.01" placeholder="Printed price, optional" /></label>
               <label>Purchase date<input name="purchaseDate" type="date" max={todayIso()} defaultValue={todayIso()} /></label>
               <label>Supplier<input name="supplier" maxLength={120} /></label>
               <label>Reorder when below<input name="reorderLevel" type="number" min="0" step="any" /></label>

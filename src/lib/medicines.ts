@@ -2,6 +2,9 @@ import type { Database } from "./db";
 import { recordAudit } from "./audit";
 import { ValidationError, optionalDate, optionalText, requireAmount, requireText, todayIso } from "./domain";
 
+// Ledger category for income from medicines handed to patients (matches the finance import rules).
+export const MEDICINE_INCOME_CATEGORY = "Products";
+
 // Medicine stock, purchases and patient requests.
 // Every function takes clinicId and filters on it.
 // Stock goes up only through purchases and down only through dispensing; both are checked and saved in one transaction.
@@ -29,11 +32,19 @@ export function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+// MRP is optional. When given it must be a valid amount; blank means not recorded.
+export function optionalMrp(value: unknown): number | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value === "string" && value.trim() === "") return null;
+  return requireAmount(value, "MRP");
+}
+
 export type PurchaseInput = {
   name: unknown;
   unit?: unknown;
   quantity: unknown;
   unitCost: unknown;
+  mrp?: unknown;
   supplier?: unknown;
   purchaseDate?: unknown;
   reorderLevel?: unknown;
@@ -44,7 +55,8 @@ export async function recordPurchase(db: Database, clinicId: number, userId: num
   const name = requireText(input.name, "Medicine name", 120);
   const unit = optionalText(input.unit, 20) ?? "unit";
   const quantity = requireQuantity(input.quantity, "Quantity");
-  const unitCost = requireAmount(input.unitCost, "Unit cost");
+  const unitCost = requireAmount(input.unitCost, "Purchase price");
+  const mrp = optionalMrp(input.mrp);
   const supplier = optionalText(input.supplier, 120);
   const purchaseDate = optionalDate(input.purchaseDate, "Purchase date") ?? todayIso();
   const total = round2(quantity * unitCost);
@@ -61,8 +73,8 @@ export async function recordPurchase(db: Database, clinicId: number, userId: num
       );
     }
     await tx.query(
-      "UPDATE medicines SET stock_qty = stock_qty + @quantity WHERE id = @id AND clinic_id = @clinicId",
-      { quantity, id: med!.id, clinicId },
+      "UPDATE medicines SET stock_qty = stock_qty + @quantity, mrp = COALESCE(@mrp::double precision, mrp) WHERE id = @id AND clinic_id = @clinicId",
+      { quantity, mrp, id: med!.id, clinicId },
     );
     if (input.reorderLevel !== undefined) {
       const reorder = optionalQuantity(input.reorderLevel, "Reorder level");
@@ -73,9 +85,9 @@ export async function recordPurchase(db: Database, clinicId: number, userId: num
       });
     }
     await tx.query(
-      `INSERT INTO medicine_purchases (clinic_id, medicine_id, quantity, unit_cost, total_cost, supplier, purchase_date)
-       VALUES (@clinicId, @medicineId, @quantity, @unitCost, @total, @supplier, @purchaseDate)`,
-      { clinicId, medicineId: med!.id, quantity, unitCost, total, supplier, purchaseDate },
+      `INSERT INTO medicine_purchases (clinic_id, medicine_id, quantity, unit_cost, total_cost, supplier, purchase_date, mrp)
+       VALUES (@clinicId, @medicineId, @quantity, @unitCost, @total, @supplier, @purchaseDate, @mrp)`,
+      { clinicId, medicineId: med!.id, quantity, unitCost, total, supplier, purchaseDate, mrp },
     );
     if (total > 0) {
       await tx.query(
@@ -101,12 +113,13 @@ export type MedicineRow = {
   unit: string;
   stock_qty: number;
   reorder_level: number;
+  mrp: number | null;
   requested_qty: number;
 };
 
 export async function listMedicines(db: Database, clinicId: number): Promise<MedicineRow[]> {
   return db.query<MedicineRow>(
-    `SELECT m.id, m.name, m.unit, m.stock_qty, m.reorder_level,
+    `SELECT m.id, m.name, m.unit, m.stock_qty, m.reorder_level, m.mrp,
        COALESCE((SELECT SUM(r.quantity) FROM medicine_requests r
                  WHERE r.medicine_id = m.id AND r.clinic_id = m.clinic_id AND r.status = 'requested'), 0) AS requested_qty
      FROM medicines m WHERE m.clinic_id = @clinicId ORDER BY lower(m.name)`,
@@ -151,12 +164,19 @@ export type RequestRow = {
   requested_on: string;
   dispensed_on: string | null;
   stock_qty: number;
+  // The three prices, per unit: MRP (printed), bought (latest purchase price), sold (charged at hand-over).
+  mrp: number | null;
+  bought_price: number | null;
+  sold_price: number | null;
 };
 
 export async function listRequestsForPatient(db: Database, clinicId: number, patientId: number): Promise<RequestRow[]> {
   return db.query<RequestRow>(
     `SELECT r.id, r.patient_id, r.medicine_id, m.name AS medicine_name, m.unit, r.quantity, r.status, r.notes,
-            r.requested_on, r.dispensed_on, m.stock_qty
+            r.requested_on, r.dispensed_on, m.stock_qty, m.mrp, r.sold_price,
+            (SELECT p.unit_cost FROM medicine_purchases p
+              WHERE p.medicine_id = m.id AND p.clinic_id = m.clinic_id
+              ORDER BY p.purchase_date DESC, p.id DESC LIMIT 1) AS bought_price
      FROM medicine_requests r JOIN medicines m ON m.id = r.medicine_id AND m.clinic_id = r.clinic_id
      WHERE r.clinic_id = @clinicId AND r.patient_id = @patientId
      ORDER BY r.requested_on DESC, r.id DESC`,
@@ -164,8 +184,20 @@ export async function listRequestsForPatient(db: Database, clinicId: number, pat
   );
 }
 
-// Hands a requested medicine to the patient. Fails (and changes nothing) if stock is short.
-export async function dispenseRequest(db: Database, clinicId: number, userId: number, requestId: number): Promise<void> {
+// Hands a requested medicine to the patient at soldPrice per unit (the price charged, may be below MRP after a discount).
+// Takes the stock down, records the sold price, and books the sale as income in the ledger.
+// Fails (and changes nothing) if the request is closed or stock is short.
+export async function dispenseRequest(
+  db: Database,
+  clinicId: number,
+  userId: number,
+  requestId: number,
+  soldPriceInput: unknown,
+): Promise<void> {
+  if (soldPriceInput === undefined || soldPriceInput === null || (typeof soldPriceInput === "string" && soldPriceInput.trim() === "")) {
+    throw new ValidationError("Sold price per unit is required");
+  }
+  const soldPrice = requireAmount(soldPriceInput, "Sold price per unit");
   await db.tx(async (tx) => {
     const req = await tx.one<{ id: number; status: string; quantity: number; medicine_id: number; patient_id: number }>(
       "SELECT id, status, quantity, medicine_id, patient_id FROM medicine_requests WHERE id = @requestId AND clinic_id = @clinicId FOR UPDATE",
@@ -187,10 +219,25 @@ export async function dispenseRequest(db: Database, clinicId: number, userId: nu
       clinicId,
     });
     await tx.query(
-      "UPDATE medicine_requests SET status = 'dispensed', dispensed_on = CURRENT_DATE WHERE id = @requestId AND clinic_id = @clinicId",
-      { requestId, clinicId },
+      "UPDATE medicine_requests SET status = 'dispensed', dispensed_on = CURRENT_DATE, sold_price = @soldPrice WHERE id = @requestId AND clinic_id = @clinicId",
+      { requestId, clinicId, soldPrice },
     );
-    await recordAudit(tx, clinicId, userId, "medicine.dispensed", `request #${requestId}: ${med.name} x${req.quantity}`);
+    const total = round2(soldPrice * req.quantity);
+    if (total > 0) {
+      await tx.query(
+        `INSERT INTO transactions (clinic_id, kind, amount, category, description, entry_date, patient_id)
+         VALUES (@clinicId, 'income', @total, @category, @description, @entryDate, @patientId)`,
+        {
+          clinicId,
+          total,
+          category: MEDICINE_INCOME_CATEGORY,
+          description: `Medicine sold: ${med.name} (${req.quantity} ${med.unit} at ₹${soldPrice})`,
+          entryDate: todayIso(),
+          patientId: req.patient_id,
+        },
+      );
+    }
+    await recordAudit(tx, clinicId, userId, "medicine.dispensed", `request #${requestId}: ${med.name} x${req.quantity} at ${soldPrice}`);
   });
 }
 

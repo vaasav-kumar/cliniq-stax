@@ -16,7 +16,8 @@ export default async function MedicineCsvPage() {
           <tbody>
             <tr><th>name *</th><td>Medicine name (existing names add to the stock)</td></tr>
             <tr><th>quantity</th><td>Quantity bought. Leave empty or 0 to just add the medicine</td></tr>
-            <tr><th>unit_cost</th><td>Cost per unit in ₹. Required when quantity is given</td></tr>
+            <tr><th>unit_cost</th><td>Purchase price per unit in ₹ (what the clinic paid). Required when quantity is given. Also accepted: purchase_price</td></tr>
+            <tr><th>mrp</th><td>MRP per unit in ₹ (the printed price). Optional</td></tr>
             <tr><th>unit</th><td>tablets, bottles, g, etc. Default: unit</td></tr>
             <tr><th>reorder_level</th><td>Order again when stock falls below this</td></tr>
             <tr><th>supplier, purchase_date</th><td>Optional. purchase_date as YYYY-MM-DD, default today</td></tr>

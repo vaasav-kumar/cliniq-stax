@@ -3,7 +3,7 @@
 import type { Database } from "./db";
 import { ValidationError, optionalDate, optionalText, requireAmount, requireText, todayIso } from "./domain";
 import { ImportError, type ImportRowError } from "./import";
-import { MEDICINE_EXPENSE_CATEGORY, optionalQuantity, requireQuantity, round2, round3 } from "./medicines";
+import { MEDICINE_EXPENSE_CATEGORY, optionalMrp, optionalQuantity, requireQuantity, round2, round3 } from "./medicines";
 
 export const MEDICINE_IMPORT_MAX_ROWS = 500;
 
@@ -16,8 +16,11 @@ const COLUMN_ALIASES: Record<string, string> = {
   qty: "quantity",
   stock: "quantity",
   unit_cost: "unitCost",
+  purchase_price: "unitCost",
+  bought_price: "unitCost",
   cost: "unitCost",
   price: "unitCost",
+  mrp: "mrp",
   reorder_level: "reorderLevel",
   reorder: "reorderLevel",
   supplier: "supplier",
@@ -30,6 +33,7 @@ export type MedicineRowInput = {
   unit: string;
   quantity: number;
   unitCost: number;
+  mrp: number | null;
   reorderLevel: number;
   supplier: string | null;
   purchaseDate: string;
@@ -70,6 +74,7 @@ export function tableToMedicineRows(table: string[][]): MedicineRowInput[] {
         const n = Number(get.unitCost);
         unitCost = Number.isFinite(n) && n >= 0 ? round2(n) : 0;
       }
+      const mrp = optionalMrp(get.mrp);
       const reorderLevel = optionalQuantity(get.reorderLevel, "Reorder level");
       const purchaseDate = optionalDate(get.purchaseDate, "Purchase date") ?? todayIso();
       rows.push({
@@ -77,6 +82,7 @@ export function tableToMedicineRows(table: string[][]): MedicineRowInput[] {
         unit: optionalText(get.unit, 20) ?? "unit",
         quantity,
         unitCost,
+        mrp,
         reorderLevel,
         supplier: optionalText(get.supplier, 120),
         purchaseDate,
@@ -130,14 +136,25 @@ export async function importMedicines(db: Database, clinicId: number, userId: nu
 
     const medicineOf = (name: string) => medicines.get(name.toLowerCase())!;
 
-    // 3. Reorder level: the last row for each medicine sets it, as the row-by-row import did.
+    // 3. Reorder level and MRP: the last row for each medicine sets them, as the row-by-row import did.
+    // A row without an MRP keeps the MRP already on the medicine.
     const reorder = new Map<number, number>();
-    for (const r of rows) reorder.set(medicineOf(r.name).id, r.reorderLevel);
+    const mrps = new Map<number, number | null>();
+    for (const r of rows) {
+      const id = medicineOf(r.name).id;
+      reorder.set(id, r.reorderLevel);
+      if (r.mrp !== null) mrps.set(id, r.mrp);
+    }
     await tx.query(
-      `UPDATE medicines m SET reorder_level = v.reorder
-       FROM unnest(@ids::bigint[], @reorders::float8[]) AS v(id, reorder)
+      `UPDATE medicines m SET reorder_level = v.reorder, mrp = COALESCE(v.mrp, m.mrp)
+       FROM unnest(@ids::bigint[], @reorders::float8[], @mrps::float8[]) AS v(id, reorder, mrp)
        WHERE m.id = v.id AND m.clinic_id = @clinicId`,
-      { clinicId, ids: [...reorder.keys()], reorders: [...reorder.values()] },
+      {
+        clinicId,
+        ids: [...reorder.keys()],
+        reorders: [...reorder.values()],
+        mrps: [...reorder.keys()].map((id) => mrps.get(id) ?? null),
+      },
     );
 
     const purchases = rows.filter((r) => r.quantity > 0);
@@ -159,11 +176,11 @@ export async function importMedicines(db: Database, clinicId: number, userId: nu
     // 5. One purchase record, expense and audit line per purchase row.
     const totals = purchases.map((r) => round2(r.quantity * r.unitCost));
     await tx.query(
-      `INSERT INTO medicine_purchases (clinic_id, medicine_id, quantity, unit_cost, total_cost, supplier, purchase_date)
-       SELECT @clinicId::bigint, t.medicine_id, t.quantity, t.unit_cost, t.total_cost, t.supplier, t.purchase_date
+      `INSERT INTO medicine_purchases (clinic_id, medicine_id, quantity, unit_cost, total_cost, supplier, purchase_date, mrp)
+       SELECT @clinicId::bigint, t.medicine_id, t.quantity, t.unit_cost, t.total_cost, t.supplier, t.purchase_date, t.mrp
        FROM unnest(@medicineIds::bigint[], @quantities::float8[], @unitCosts::float8[], @totals::float8[],
-                   @suppliers::text[], @dates::date[])
-         AS t(medicine_id, quantity, unit_cost, total_cost, supplier, purchase_date)`,
+                   @suppliers::text[], @dates::date[], @mrps::float8[])
+         AS t(medicine_id, quantity, unit_cost, total_cost, supplier, purchase_date, mrp)`,
       {
         clinicId,
         medicineIds: purchases.map((r) => medicineOf(r.name).id),
@@ -172,6 +189,7 @@ export async function importMedicines(db: Database, clinicId: number, userId: nu
         totals,
         suppliers: purchases.map((r) => r.supplier),
         dates: purchases.map((r) => r.purchaseDate),
+        mrps: purchases.map((r) => r.mrp),
       },
     );
 

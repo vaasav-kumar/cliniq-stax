@@ -170,17 +170,20 @@ export default async function PatientPage({ params, searchParams }: { params: { 
         ) : null}
         <table style={{ marginTop: 16 }}>
           <thead>
-            <tr><th>Requested</th><th>Medicine</th><th className="num">Quantity</th><th>Status</th><th>Notes</th><th>Action</th></tr>
+            <tr><th>Requested</th><th>Medicine</th><th className="num">Quantity</th><th className="num">MRP</th><th className="num">Bought at</th><th className="num">Sold at</th><th>Status</th><th>Notes</th><th>Action</th></tr>
           </thead>
           <tbody>
             {requests.length === 0 ? (
-              <tr><td colSpan={6} className="muted">No medicines requested.</td></tr>
+              <tr><td colSpan={9} className="muted">No medicines requested.</td></tr>
             ) : (
               requests.map((r) => (
                 <tr key={r.id}>
                   <td>{r.requested_on}</td>
                   <td>{r.medicine_name}</td>
                   <td className="num">{r.quantity} {r.unit}</td>
+                  <td className="num">{r.mrp != null ? `₹${r.mrp}` : "—"}</td>
+                  <td className="num">{r.bought_price != null ? `₹${r.bought_price}` : "—"}</td>
+                  <td className="num">{r.sold_price != null ? `₹${r.sold_price}` : "—"}</td>
                   <td>
                     {r.status === "requested" ? (
                       r.stock_qty >= r.quantity ? <span className="badge">ready in stock</span> : <span className="badge warn">waiting for stock</span>
@@ -191,7 +194,18 @@ export default async function PatientPage({ params, searchParams }: { params: { 
                   <td>{r.notes ?? ""}</td>
                   <td>
                     {r.status === "requested" && canDispense ? (
-                      <form action={dispenseAction.bind(null, r.id, id)}>
+                      <form action={dispenseAction.bind(null, r.id, id)} style={{ display: "grid", gap: 6 }}>
+                        <label>Sold price per unit (₹) *
+                          <input
+                            name="soldPrice"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            required
+                            defaultValue={r.mrp ?? r.bought_price ?? ""}
+                            title="Defaults to MRP. Lower it if a discount was given."
+                          />
+                        </label>
                         <button type="submit">Hand over</button>
                       </form>
                     ) : null}
