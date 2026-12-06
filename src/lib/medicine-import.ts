@@ -1,9 +1,9 @@
 // Medicine list import (CSV). Same rules as the patient import: validate every row, save all or nothing.
 // A row with a quantity is a purchase: it adds stock and books the cost as an expense. A row without quantity just adds the medicine.
 import type { Database } from "./db";
-import { ValidationError, optionalText } from "./domain";
+import { ValidationError, optionalDate, optionalText, requireAmount, requireText, todayIso } from "./domain";
 import { ImportError, type ImportRowError } from "./import";
-import { recordPurchase, optionalQuantity, requireQuantity, round2 } from "./medicines";
+import { MEDICINE_EXPENSE_CATEGORY, optionalQuantity, requireQuantity, round2, round3 } from "./medicines";
 
 export const MEDICINE_IMPORT_MAX_ROWS = 500;
 
@@ -32,7 +32,7 @@ export type MedicineRowInput = {
   unitCost: number;
   reorderLevel: number;
   supplier: string | null;
-  purchaseDate: string | undefined;
+  purchaseDate: string;
 };
 
 // Checks every row and returns all problems together (with row numbers), or the clean rows.
@@ -60,22 +60,23 @@ export function tableToMedicineRows(table: string[][]): MedicineRowInput[] {
       if (f) get[f] = (cells[col] ?? "").trim();
     });
     try {
-      if (!get.name) throw new ValidationError("Medicine name is required");
+      const name = requireText(get.name, "Medicine name", 120);
       const quantity = optionalQuantity(get.quantity, "Quantity");
-      const unitCost = get.unitCost ? Number(get.unitCost) : NaN;
+      let unitCost = 0;
       if (quantity > 0) {
-        if (!get.unitCost || !Number.isFinite(unitCost) || unitCost < 0) {
-          throw new ValidationError("Unit cost is required when a quantity is given");
-        }
+        if (!get.unitCost) throw new ValidationError("Unit cost is required when a quantity is given");
+        unitCost = requireAmount(get.unitCost, "Unit cost");
+      } else if (get.unitCost) {
+        const n = Number(get.unitCost);
+        unitCost = Number.isFinite(n) && n >= 0 ? round2(n) : 0;
       }
       const reorderLevel = optionalQuantity(get.reorderLevel, "Reorder level");
-      const purchaseDate = get.purchaseDate || undefined;
-      if (purchaseDate && !/^\d{4}-\d{2}-\d{2}$/.test(purchaseDate)) throw new ValidationError("Purchase date must be YYYY-MM-DD");
+      const purchaseDate = optionalDate(get.purchaseDate, "Purchase date") ?? todayIso();
       rows.push({
-        name: get.name,
+        name,
         unit: optionalText(get.unit, 20) ?? "unit",
         quantity,
-        unitCost: Number.isFinite(unitCost) && unitCost >= 0 ? round2(unitCost) : 0,
+        unitCost,
         reorderLevel,
         supplier: optionalText(get.supplier, 120),
         purchaseDate,
@@ -90,36 +91,121 @@ export function tableToMedicineRows(table: string[][]): MedicineRowInput[] {
 }
 
 // Saves every medicine row in one transaction. Returns how many rows were saved.
+// Writes are batched (one statement per kind of change, using unnest arrays), so the number of
+// database round trips does not grow with the number of rows. A large file would otherwise run past
+// the host's request timeout.
 export async function importMedicines(db: Database, clinicId: number, userId: number, table: string[][]): Promise<number> {
   const rows = tableToMedicineRows(table);
   return db.tx(async (tx) => {
-    for (const row of rows) {
-      if (row.quantity > 0) {
-        await recordPurchase(tx, clinicId, userId, {
-          name: row.name,
-          unit: row.unit,
-          quantity: requireQuantity(row.quantity, "Quantity"),
-          unitCost: row.unitCost,
-          supplier: row.supplier,
-          purchaseDate: row.purchaseDate,
-          reorderLevel: row.reorderLevel,
-        });
-      } else {
-        // Catalogue entry with no stock yet: add it if new, otherwise update its reorder level.
-        const existing = await tx.one<{ id: number }>(
-          "SELECT id FROM medicines WHERE clinic_id = @clinicId AND lower(name) = lower(@name)",
-          { clinicId, name: row.name },
-        );
-        if (existing) {
-          await tx.query("UPDATE medicines SET reorder_level = @reorder WHERE id = @id", { reorder: row.reorderLevel, id: existing.id });
-        } else {
-          await tx.query(
-            "INSERT INTO medicines (clinic_id, name, unit, reorder_level) VALUES (@clinicId, @name, @unit, @reorder)",
-            { clinicId, name: row.name, unit: row.unit, reorder: row.reorderLevel },
-          );
-        }
-      }
+    // 1. Load the clinic's existing medicines once. Names match case-insensitively, as before.
+    const existing = await tx.query<{ id: number; name: string; unit: string }>(
+      "SELECT id, name, unit FROM medicines WHERE clinic_id = @clinicId",
+      { clinicId },
+    );
+    const medicines = new Map<string, { id: number; unit: string }>();
+    for (const m of existing) medicines.set(m.name.toLowerCase(), { id: m.id, unit: m.unit });
+
+    // 2. Create every medicine that is new, in one statement.
+    const newByName = new Map<string, MedicineRowInput>();
+    for (const r of rows) {
+      const key = r.name.toLowerCase();
+      if (!medicines.has(key) && !newByName.has(key)) newByName.set(key, r);
     }
+    if (newByName.size > 0) {
+      const news = [...newByName.values()];
+      const created = await tx.query<{ id: number; name: string; unit: string }>(
+        `INSERT INTO medicines (clinic_id, name, unit, reorder_level)
+         SELECT @clinicId::bigint, t.name, t.unit, t.reorder
+         FROM unnest(@names::text[], @units::text[], @reorders::float8[]) AS t(name, unit, reorder)
+         RETURNING id, name, unit`,
+        {
+          clinicId,
+          names: news.map((r) => r.name),
+          units: news.map((r) => r.unit),
+          reorders: news.map((r) => r.reorderLevel),
+        },
+      );
+      for (const m of created) medicines.set(m.name.toLowerCase(), { id: m.id, unit: m.unit });
+    }
+
+    const medicineOf = (name: string) => medicines.get(name.toLowerCase())!;
+
+    // 3. Reorder level: the last row for each medicine sets it, as the row-by-row import did.
+    const reorder = new Map<number, number>();
+    for (const r of rows) reorder.set(medicineOf(r.name).id, r.reorderLevel);
+    await tx.query(
+      `UPDATE medicines m SET reorder_level = v.reorder
+       FROM unnest(@ids::bigint[], @reorders::float8[]) AS v(id, reorder)
+       WHERE m.id = v.id AND m.clinic_id = @clinicId`,
+      { clinicId, ids: [...reorder.keys()], reorders: [...reorder.values()] },
+    );
+
+    const purchases = rows.filter((r) => r.quantity > 0);
+    if (purchases.length === 0) return rows.length;
+
+    // 4. Stock: add up the quantities per medicine and update each medicine once.
+    const stock = new Map<number, number>();
+    for (const r of purchases) {
+      const id = medicineOf(r.name).id;
+      stock.set(id, round3((stock.get(id) ?? 0) + r.quantity));
+    }
+    await tx.query(
+      `UPDATE medicines m SET stock_qty = m.stock_qty + v.qty
+       FROM unnest(@ids::bigint[], @qtys::float8[]) AS v(id, qty)
+       WHERE m.id = v.id AND m.clinic_id = @clinicId`,
+      { clinicId, ids: [...stock.keys()], qtys: [...stock.values()] },
+    );
+
+    // 5. One purchase record, expense and audit line per purchase row.
+    const totals = purchases.map((r) => round2(r.quantity * r.unitCost));
+    await tx.query(
+      `INSERT INTO medicine_purchases (clinic_id, medicine_id, quantity, unit_cost, total_cost, supplier, purchase_date)
+       SELECT @clinicId::bigint, t.medicine_id, t.quantity, t.unit_cost, t.total_cost, t.supplier, t.purchase_date
+       FROM unnest(@medicineIds::bigint[], @quantities::float8[], @unitCosts::float8[], @totals::float8[],
+                   @suppliers::text[], @dates::date[])
+         AS t(medicine_id, quantity, unit_cost, total_cost, supplier, purchase_date)`,
+      {
+        clinicId,
+        medicineIds: purchases.map((r) => medicineOf(r.name).id),
+        quantities: purchases.map((r) => r.quantity),
+        unitCosts: purchases.map((r) => r.unitCost),
+        totals,
+        suppliers: purchases.map((r) => r.supplier),
+        dates: purchases.map((r) => r.purchaseDate),
+      },
+    );
+
+    const paid = purchases.filter((_, i) => totals[i] > 0);
+    if (paid.length > 0) {
+      await tx.query(
+        `INSERT INTO transactions (clinic_id, kind, amount, category, description, entry_date)
+         SELECT @clinicId::bigint, 'expense', t.amount, @category::text, t.description, t.entry_date
+         FROM unnest(@amounts::float8[], @descriptions::text[], @dates::date[])
+           AS t(amount, description, entry_date)`,
+        {
+          clinicId,
+          category: MEDICINE_EXPENSE_CATEGORY,
+          amounts: paid.map((r) => round2(r.quantity * r.unitCost)),
+          descriptions: paid.map(
+            (r) =>
+              `Medicine purchase: ${r.name} (${r.quantity} ${medicineOf(r.name).unit})${r.supplier ? ` from ${r.supplier}` : ""}`,
+          ),
+          dates: paid.map((r) => r.purchaseDate),
+        },
+      );
+    }
+
+    await tx.query(
+      `INSERT INTO audit_log (clinic_id, user_id, action, detail)
+       SELECT @clinicId::bigint, @userId::bigint, 'medicine.purchase', t.detail
+       FROM unnest(@details::text[]) AS t(detail)`,
+      {
+        clinicId,
+        userId,
+        details: purchases.map((r, i) => `${r.name} x${r.quantity} = ${totals[i]}`),
+      },
+    );
+
     return rows.length;
   });
 }

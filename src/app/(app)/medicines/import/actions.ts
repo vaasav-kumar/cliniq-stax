@@ -28,7 +28,9 @@ async function runImport(form: FormData): Promise<MedicineImportState> {
   } catch (e) {
     if (e instanceof ImportError) return { rowErrors: e.errors };
     if (e instanceof ValidationError) return { error: e.message };
-    throw e;
+    // Unexpected failure (database, timeout). Log the details on the server; show a plain message to the user.
+    console.error("Medicine CSV import failed", e);
+    return { error: "The import could not be saved. Nothing was added. Please try again, or split the file into smaller parts." };
   }
   for (const p of ["/medicines", "/medicines/next-batch", "/finance", "/"]) revalidatePath(p);
   redirect("/medicines");

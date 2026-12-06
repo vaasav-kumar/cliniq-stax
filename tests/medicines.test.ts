@@ -154,3 +154,27 @@ test("quantities must be positive numbers", async (t: TestContext) => {
   await assert.rejects(recordPurchase(db, clinicId, userId, { name: "X", quantity: 0, unitCost: 1 }), ValidationError);
   await assert.rejects(recordPurchase(db, clinicId, userId, { name: "X", quantity: "abc", unitCost: 1 }), ValidationError);
 });
+
+test("a large medicine import saves every row in batches, sums repeated names, and logs each purchase", async (t: TestContext) => {
+  const { db, clinicId, userId } = await setup(t);
+  const table = [["name", "quantity", "unit", "unit_cost", "reorder_level", "supplier", "purchase_date"]];
+  for (let i = 1; i <= 120; i++) {
+    table.push([`Herb ${i}`, "10", "bottles", String(100 + i), "3", "Arya Vaidya Sala", "2026-12-06"]);
+  }
+  table.push(["herb 1", "5", "bottles", "100", "7", "", ""]); // same medicine again (case-insensitive)
+  table.push(["Free sample", "", "packs", "", "2", "", ""]); // catalogue only, no purchase
+  table.push(["Zero cost", "4", "packs", "0", "1", "", ""]); // stock without an expense
+  assert.equal(await importMedicines(db, clinicId, userId, table), 123);
+
+  assert.equal((await listMedicines(db, clinicId)).length, 122); // 120 herbs + 2 catalogue-only names
+  assert.equal(await stockOf(db, clinicId, "Herb 1"), 15);
+  assert.equal(await stockOf(db, clinicId, "Free sample"), 0);
+  assert.equal(await stockOf(db, clinicId, "Zero cost"), 4);
+  // 120 purchases of 10 units at 100+i, plus one repeat of 5 units at 100 for Herb 1.
+  const expected = [...Array(120)].reduce((s, _, i) => s + 10 * (101 + i), 0) + 5 * 100;
+  assert.equal(await expenseTotal(db, clinicId), expected);
+  const purchases = await db.one<{ n: number }>("SELECT COUNT(*) AS n FROM medicine_purchases WHERE clinic_id = @clinicId", { clinicId });
+  assert.equal(purchases!.n, 122);
+  const audits = await db.one<{ n: number }>("SELECT COUNT(*) AS n FROM audit_log WHERE clinic_id = @clinicId AND action = 'medicine.purchase'", { clinicId });
+  assert.equal(audits!.n, 122);
+});
