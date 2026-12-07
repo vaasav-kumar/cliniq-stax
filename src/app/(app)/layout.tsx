@@ -26,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {can(user.role, "followups:manage") ? <Link href="/followups">Follow-ups</Link> : null}
       {can(user.role, "finance:read") ? <Link href="/payments">Payments</Link> : null}
       {can(user.role, "finance:read") ? <Link href="/finance">Income &amp; expenses</Link> : null}
+      {can(user.role, "finance:read") || can(user.role, "patients:read") ? <Link href="/reports">Reports</Link> : null}
       {can(user.role, "inventory:read") ? <Link href="/medicines">Medicines</Link> : null}
       {can(user.role, "inventory:read") ? <Link href="/medicines/next-batch">Next batch</Link> : null}
       {can(user.role, "staff:manage") ? <Link href="/staff">Staff</Link> : null}
