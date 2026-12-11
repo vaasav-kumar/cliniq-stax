@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getDb } from "@/lib/db";
-import { nextBatch } from "@/lib/medicines";
+import { listNextBatchItems, nextBatch } from "@/lib/medicines";
+import { removeNextBatchItemAction } from "../actions";
 import { requireUser } from "@/lib/session-server";
 import { can } from "@/lib/rbac";
 
@@ -11,6 +12,8 @@ export default async function NextBatchPage() {
   const user = await requireUser();
   if (!can(user.role, "inventory:read")) return <p className="muted">You do not have access to the medicine inventory.</p>;
   const items = await nextBatch(getDb(), user.clinicId);
+  const extra = await listNextBatchItems(getDb(), user.clinicId);
+  const canWrite = can(user.role, "inventory:write");
   return (
     <>
       <h1>Next batch: medicines to order</h1>
@@ -18,6 +21,30 @@ export default async function NextBatchPage() {
         Shows what patients have asked for that the shelf cannot cover, plus anything below its reorder level.
         Record the purchase on <Link href="/medicines/add">Add medicines</Link> when it arrives.
       </p>
+      {extra.length > 0 ? (
+        <div className="card section">
+          <h2>Not in stock (added by staff)</h2>
+          <table>
+            <thead><tr><th>Medicine</th><th className="num">Quantity</th><th /></tr></thead>
+            <tbody>
+              {extra.map((e) => (
+                <tr key={e.id}>
+                  <td>{e.name}</td>
+                  <td className="num">{e.quantity}</td>
+                  <td>
+                    {canWrite ? (
+                      <form action={removeNextBatchItemAction}>
+                        <input type="hidden" name="id" value={e.id} />
+                        <button type="submit" className="secondary">Remove</button>
+                      </form>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
       <div className="card">
         <table>
           <thead>

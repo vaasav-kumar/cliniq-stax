@@ -19,6 +19,7 @@ export default async function MedicinesPage() {
         <h1>Medicine inventory</h1>
         <div className="filter-form">
           <Link href="/medicines/next-batch"><button type="button" className="secondary">Next batch ({low.length})</button></Link>
+          {canWrite ? <Link href="/medicines/disburse"><button type="button" className="secondary">Disburse medicines</button></Link> : null}
           {canWrite ? <Link href="/medicines/add"><button type="button">+ Add medicines</button></Link> : null}
         </div>
       </div>

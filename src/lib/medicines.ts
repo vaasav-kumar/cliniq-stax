@@ -290,3 +290,138 @@ export async function nextBatch(db: Database, clinicId: number): Promise<BatchIt
   }
   return items.sort((a, b) => b.to_order - a.to_order);
 }
+
+// Medicines that can be handed out now, with the three prices shown in the Disburse dialog.
+export type DisburseStockRow = {
+  id: number;
+  name: string;
+  unit: string;
+  stock_qty: number;
+  mrp: number | null;
+  bought_price: number | null;
+};
+
+export async function listDisburseStock(db: Database, clinicId: number): Promise<DisburseStockRow[]> {
+  return db.query<DisburseStockRow>(
+    `SELECT m.id, m.name, m.unit, m.stock_qty, m.mrp,
+       (SELECT p.unit_cost FROM medicine_purchases p
+         WHERE p.medicine_id = m.id AND p.clinic_id = m.clinic_id
+         ORDER BY p.purchase_date DESC, p.id DESC LIMIT 1) AS bought_price
+     FROM medicines m WHERE m.clinic_id = @clinicId AND m.stock_qty > 0 ORDER BY lower(m.name)`,
+    { clinicId },
+  );
+}
+
+export type DisburseInput = {
+  // Parallel lists, one entry per dialog row. Blank rows are ignored.
+  medicineIds: unknown[];
+  quantities: unknown[];
+  soldPrices: unknown[];
+  // Medicines not in stock, to add to the next batch. Parallel lists.
+  backorderNames: unknown[];
+  backorderQuantities: unknown[];
+  note?: unknown;
+};
+
+function isBlank(v: unknown): boolean {
+  return v === undefined || v === null || (typeof v === "string" && v.trim() === "");
+}
+
+// Hands medicines out without a patient record (stall, courier, walk-in). All rows are saved or none.
+// Stock goes down, each sale is booked as income under "Products", and unstocked medicines go to the next batch list.
+export async function disburseMedicines(db: Database, clinicId: number, userId: number, input: DisburseInput): Promise<void> {
+  const note = optionalText(input.note, 120);
+  const sales = input.medicineIds
+    .map((id, i) => ({ row: i + 1, id, qty: input.quantities[i], price: input.soldPrices[i] }))
+    .filter((r) => !(isBlank(r.id) && isBlank(r.qty) && isBlank(r.price)));
+  const orders = input.backorderNames
+    .map((name, i) => ({ row: i + 1, name, qty: input.backorderQuantities[i] }))
+    .filter((r) => !(isBlank(r.name) && isBlank(r.qty)));
+  if (sales.length === 0 && orders.length === 0) throw new ValidationError("Add at least one medicine");
+
+  const prepared: { medicineId: number; quantity: number; soldPrice: number }[] = [];
+  const needed = new Map<number, number>();
+  for (const r of sales) {
+    if (isBlank(r.id) || isBlank(r.qty) || isBlank(r.price)) {
+      throw new ValidationError(`Row ${r.row}: choose a medicine, enter the quantity and the sold price`);
+    }
+    const medicineId = Number(r.id);
+    if (!Number.isInteger(medicineId) || medicineId <= 0) throw new ValidationError(`Row ${r.row}: medicine is invalid`);
+    const quantity = requireQuantity(r.qty, `Row ${r.row} quantity`);
+    const soldPrice = requireAmount(r.price, `Row ${r.row} sold price`);
+    prepared.push({ medicineId, quantity, soldPrice });
+    needed.set(medicineId, round3((needed.get(medicineId) ?? 0) + quantity));
+  }
+  const backorders = orders.map((o) => ({
+    name: requireText(o.name, `Row ${o.row} medicine name`, 120),
+    quantity: requireQuantity(o.qty, `Row ${o.row} quantity`),
+  }));
+
+  await db.tx(async (tx) => {
+    // Check every medicine first, then change anything. A short row stops the whole disbursement.
+    const meds = new Map<number, { name: string; unit: string }>();
+    for (const [medicineId, quantity] of needed) {
+      const med = await tx.one<{ name: string; unit: string; stock_qty: number }>(
+        "SELECT name, unit, stock_qty FROM medicines WHERE id = @medicineId AND clinic_id = @clinicId FOR UPDATE",
+        { medicineId, clinicId },
+      );
+      if (!med) throw new ValidationError("Medicine not found");
+      if (med.stock_qty < quantity) {
+        throw new ValidationError(`Only ${med.stock_qty} ${med.unit} of ${med.name} in stock, ${quantity} needed`);
+      }
+      meds.set(medicineId, { name: med.name, unit: med.unit });
+    }
+    for (const [medicineId, quantity] of needed) {
+      await tx.query("UPDATE medicines SET stock_qty = stock_qty - @quantity WHERE id = @medicineId AND clinic_id = @clinicId", {
+        quantity,
+        medicineId,
+        clinicId,
+      });
+    }
+    const today = todayIso();
+    for (const p of prepared) {
+      const med = meds.get(p.medicineId)!;
+      const total = round2(p.soldPrice * p.quantity);
+      if (total > 0) {
+        await tx.query(
+          `INSERT INTO transactions (clinic_id, kind, amount, category, description, entry_date)
+           VALUES (@clinicId, 'income', @total, @category, @description, @entryDate)`,
+          {
+            clinicId,
+            total,
+            category: MEDICINE_INCOME_CATEGORY,
+            description: `Medicine sold without patient record: ${med.name} (${p.quantity} ${med.unit} at ₹${p.soldPrice})${note ? ` - ${note}` : ""}`,
+            entryDate: today,
+          },
+        );
+      }
+      await recordAudit(tx, clinicId, userId, "medicine.disbursed", `${med.name} x${p.quantity} at ${p.soldPrice}${note ? ` (${note})` : ""}`);
+    }
+    for (const b of backorders) {
+      await tx.query("INSERT INTO next_batch_items (clinic_id, name, quantity) VALUES (@clinicId, @name, @quantity)", {
+        clinicId,
+        name: b.name,
+        quantity: b.quantity,
+      });
+      await recordAudit(tx, clinicId, userId, "medicine.next_batch_added", `${b.name} x${b.quantity}`);
+    }
+  });
+}
+
+export type NextBatchItemRow = { id: number; name: string; quantity: number };
+
+export async function listNextBatchItems(db: Database, clinicId: number): Promise<NextBatchItemRow[]> {
+  return db.query<NextBatchItemRow>(
+    "SELECT id, name, quantity FROM next_batch_items WHERE clinic_id = @clinicId ORDER BY lower(name)",
+    { clinicId },
+  );
+}
+
+export async function removeNextBatchItem(db: Database, clinicId: number, userId: number, id: number): Promise<void> {
+  const row = await db.one<{ name: string }>(
+    "DELETE FROM next_batch_items WHERE id = @id AND clinic_id = @clinicId RETURNING name",
+    { id, clinicId },
+  );
+  if (!row) throw new ValidationError("Item not found");
+  await recordAudit(db, clinicId, userId, "medicine.next_batch_removed", row.name);
+}

@@ -1,5 +1,6 @@
 import ActionForm from "@/components/ActionForm";
 import ImportForm from "@/components/ImportForm";
+import CategorySelect from "@/components/CategorySelect";
 import { importFinanceCsv } from "./actions";
 import { addTransaction } from "@/app/actions";
 import { getDb } from "@/lib/db";
@@ -66,11 +67,7 @@ export default async function FinancePage({ searchParams }: { searchParams: { fr
               <div className="form-grid">
                 <label>Date *<input name="entryDate" type="date" required defaultValue={todayIso()} /></label>
                 <label>Amount (₹) *<input name="amount" type="number" min="1" step="1" required /></label>
-                <label>Category *
-                  <select name="category" required defaultValue={EXPENSE_CATEGORIES[0]}>
-                    {EXPENSE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-                  </select>
-                </label>
+                <CategorySelect options={EXPENSE_CATEGORIES} defaultValue={EXPENSE_CATEGORIES[0]} />
               </div>
               <label>Description<input name="description" maxLength={300} /></label>
             </ActionForm>
@@ -83,11 +80,7 @@ export default async function FinancePage({ searchParams }: { searchParams: { fr
               <div className="form-grid">
                 <label>Date *<input name="entryDate" type="date" required defaultValue={todayIso()} /></label>
                 <label>Amount (₹) *<input name="amount" type="number" min="1" step="1" required /></label>
-                <label>Category *
-                  <select name="category" required defaultValue={INCOME_CATEGORIES[0]}>
-                    {INCOME_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-                  </select>
-                </label>
+                <CategorySelect options={INCOME_CATEGORIES} defaultValue={INCOME_CATEGORIES[0]} />
               </div>
               <label>Description<input name="description" maxLength={300} /></label>
             </ActionForm>

@@ -16,6 +16,7 @@ import {
   PAYMENT_STATUSES,
   EXPENSE_CATEGORIES,
   INCOME_CATEGORIES,
+  OTHER_CATEGORY,
   todayIso,
 } from "./domain";
 
@@ -330,6 +331,7 @@ export type TransactionInput = {
   kind: unknown;
   amount: unknown;
   category: unknown;
+  customCategory?: unknown;
   description?: unknown;
   entryDate: unknown;
 };
@@ -337,7 +339,10 @@ export type TransactionInput = {
 export async function createTransaction(db: Database, clinicId: number, input: TransactionInput): Promise<number> {
   const kind = requireOption(input.kind, ["income", "expense"] as const, "Type");
   const categories: readonly string[] = kind === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-  const category = requireOption(input.category, categories, "Category");
+  const option = requireOption(input.category, categories, "Category");
+  // "Other" uses the typed custom category when one is given; otherwise it stays "Other".
+  const custom = option === OTHER_CATEGORY ? optionalText(input.customCategory, 60) : null;
+  const category = custom ?? option;
   const row = await db.one<{ id: number }>(
     `INSERT INTO transactions (clinic_id, kind, amount, category, description, entry_date)
      VALUES (@clinicId, @kind, @amount, @category, @description, @entryDate) RETURNING id`,

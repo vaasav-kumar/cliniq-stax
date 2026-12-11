@@ -129,6 +129,7 @@ export async function addTransaction(_prev: ActionState, form: FormData): Promis
       kind: str(form, "kind"),
       amount: str(form, "amount"),
       category: str(form, "category"),
+      customCategory: str(form, "customCategory"),
       description: str(form, "description"),
       entryDate: str(form, "entryDate"),
     });

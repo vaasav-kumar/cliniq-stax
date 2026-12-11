@@ -36,8 +36,12 @@ export const EXPENSE_CATEGORIES = [
   "Utilities",
   "Marketing",
   "Equipment",
+  "Stall",
   "Other",
 ] as const;
+
+// Choosing this option shows a "Custom category" field; the typed text is stored as the category.
+export const OTHER_CATEGORY = "Other";
 
 export const INCOME_CATEGORIES = ["Consultation", "Panchakarma", "Pain care", "Women's health", "Products", "Other"] as const;
 

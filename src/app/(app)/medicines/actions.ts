@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { ForbiddenError, ValidationError } from "@/lib/domain";
 import { authorize } from "@/lib/session-server";
-import { cancelRequest, createRequest, dispenseRequest, recordPurchase } from "@/lib/medicines";
+import { cancelRequest, createRequest, disburseMedicines, dispenseRequest, recordPurchase, removeNextBatchItem } from "@/lib/medicines";
 import type { Permission } from "@/lib/rbac";
 
 export type MedicineActionState = { error?: string; ok?: boolean };
@@ -76,4 +76,32 @@ export async function cancelRequestAction(requestId: number, patientId: number):
   const result = await guarded("visits:write", (clinicId, userId) => cancelRequest(getDb(), clinicId, userId, requestId));
   if (!result.ok) redirect(`/patients/${patientId}?medError=${encodeURIComponent(result.error)}`);
   for (const p of [`/patients/${patientId}`, "/medicines/next-batch", "/"]) revalidatePath(p);
+}
+
+function all(form: FormData, key: string): string[] {
+  return form.getAll(key).map((v) => (typeof v === "string" ? v : ""));
+}
+
+// Hands out medicines with no patient record, and adds unstocked medicines to the next batch. All or nothing.
+export async function disburseMedicinesAction(_prev: MedicineActionState, form: FormData): Promise<MedicineActionState> {
+  const result = await guarded("inventory:write", (clinicId, userId) =>
+    disburseMedicines(getDb(), clinicId, userId, {
+      medicineIds: all(form, "medicineId"),
+      quantities: all(form, "quantity"),
+      soldPrices: all(form, "soldPrice"),
+      backorderNames: all(form, "backorderName"),
+      backorderQuantities: all(form, "backorderQuantity"),
+      note: str(form, "note"),
+    }),
+  );
+  if (!result.ok) return { error: result.error };
+  for (const p of ["/medicines", "/medicines/next-batch", "/finance", "/"]) revalidatePath(p);
+  return { ok: true };
+}
+
+export async function removeNextBatchItemAction(form: FormData): Promise<void> {
+  const id = Number(str(form, "id"));
+  const result = await guarded("inventory:write", (clinicId, userId) => removeNextBatchItem(getDb(), clinicId, userId, id));
+  if (!result.ok) redirect(`/medicines/next-batch?error=${encodeURIComponent(result.error)}`);
+  revalidatePath("/medicines/next-batch");
 }
