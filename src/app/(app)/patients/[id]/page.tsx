@@ -1,3 +1,4 @@
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ActionForm from "@/components/ActionForm";
@@ -47,6 +48,7 @@ export default async function PatientPage({ params, searchParams }: { params: { 
 
   return (
     <>
+      <Breadcrumbs items={[{ label: "Patients", href: "/patients" }, { label: patient.name }]} />
       <div className="toolbar">
         <div>
           <h1 style={{ marginBottom: 4 }}>{patient.name}</h1>

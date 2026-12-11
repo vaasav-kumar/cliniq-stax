@@ -1,3 +1,4 @@
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { listNextBatchItems, nextBatch } from "@/lib/medicines";
@@ -16,6 +17,7 @@ export default async function NextBatchPage() {
   const canWrite = can(user.role, "inventory:write");
   return (
     <>
+      <Breadcrumbs items={[{ label: "Medicines", href: "/medicines" }, { label: "Next batch" }]} />
       <h1>Next batch: medicines to order</h1>
       <p className="muted">
         Shows what patients have asked for that the shelf cannot cover, plus anything below its reorder level.

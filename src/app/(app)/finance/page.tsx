@@ -1,6 +1,8 @@
 import ActionForm from "@/components/ActionForm";
 import ImportForm from "@/components/ImportForm";
 import CategorySelect from "@/components/CategorySelect";
+import { DateRangeFilter, PageHeader } from "@/components/PageHeader";
+import { StatGrid, StatTile } from "@/components/StatTile";
 import { importFinanceCsv } from "./actions";
 import { addTransaction } from "@/app/actions";
 import { getDb } from "@/lib/db";
@@ -26,20 +28,15 @@ export default async function FinancePage({ searchParams }: { searchParams: { fr
 
   return (
     <>
-      <div className="toolbar">
-        <h1>Income &amp; expenses</h1>
-        <form className="filter-form" method="get">
-          <input type="date" name="from" defaultValue={period.from} aria-label="From" />
-          <input type="date" name="to" defaultValue={period.to} aria-label="To" />
-          <button type="submit" className="secondary">Apply</button>
-        </form>
-      </div>
+      <PageHeader title="Income & expenses">
+        <DateRangeFilter from={period.from} to={period.to} />
+      </PageHeader>
 
-      <div className="grid grid-4">
-        <div className="card"><div className="stat-label">Income (PAID)</div><div className="stat-value pos">{formatINR(totals.income)}</div></div>
-        <div className="card"><div className="stat-label">Expenses (outcomes)</div><div className="stat-value neg">{formatINR(totals.expense)}</div></div>
-        <div className="card"><div className="stat-label">Net</div><div className={`stat-value ${totals.net >= 0 ? "pos" : "neg"}`}>{formatINR(totals.net)}</div></div>
-      </div>
+      <StatGrid>
+        <StatTile icon="💰" tint="var(--lt-mint)" label="Income (PAID)" value={formatINR(totals.income)} tone="pos" />
+        <StatTile icon="🧾" tint="var(--lt-peach)" label="Expenses (outcomes)" value={formatINR(totals.expense)} tone="neg" />
+        <StatTile icon="📊" tint="var(--lt-lilac)" label="Net" value={formatINR(totals.net)} tone={totals.net >= 0 ? "pos" : "neg"} />
+      </StatGrid>
 
       {canWrite ? (
         <section className="card section">

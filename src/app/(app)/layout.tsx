@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/session-server";
 import { can } from "@/lib/rbac";
 import { ROLE_LABELS } from "@/lib/domain";
 import SidebarShell from "@/components/SidebarShell";
+import NavLink from "@/components/NavLink";
 
 // Every page under (app) requires a signed-in user. Pages also check their own permission.
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -21,16 +22,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
   const nav = (
     <>
-      {can(user.role, "dashboard:view") ? <Link href="/">Dashboard</Link> : null}
-      {can(user.role, "patients:read") ? <Link href="/patients">Patients</Link> : null}
-      {can(user.role, "followups:manage") ? <Link href="/followups">Follow-ups</Link> : null}
-      {can(user.role, "finance:read") ? <Link href="/payments">Payments</Link> : null}
-      {can(user.role, "finance:read") ? <Link href="/finance">Income &amp; expenses</Link> : null}
-      {can(user.role, "finance:read") || can(user.role, "patients:read") ? <Link href="/reports">Reports</Link> : null}
-      {can(user.role, "inventory:read") ? <Link href="/medicines">Medicines</Link> : null}
-      {can(user.role, "inventory:read") ? <Link href="/medicines/next-batch">Next batch</Link> : null}
-      {can(user.role, "staff:manage") ? <Link href="/staff">Staff</Link> : null}
-      <Link href="/account">My account</Link>
+      {can(user.role, "dashboard:view") ? <NavLink href="/">Dashboard</NavLink> : null}
+      {can(user.role, "patients:read") ? <NavLink href="/patients">Patients</NavLink> : null}
+      {can(user.role, "followups:manage") ? <NavLink href="/followups">Follow-ups</NavLink> : null}
+      {can(user.role, "finance:read") ? <NavLink href="/payments">Payments</NavLink> : null}
+      {can(user.role, "finance:read") ? <NavLink href="/finance">Income &amp; expenses</NavLink> : null}
+      {can(user.role, "finance:read") || can(user.role, "patients:read") ? <NavLink href="/reports">Reports</NavLink> : null}
+      {can(user.role, "inventory:read") ? <NavLink href="/medicines">Medicines</NavLink> : null}
+      {can(user.role, "staff:manage") ? <NavLink href="/staff">Staff</NavLink> : null}
+      <NavLink href="/account">My account</NavLink>
     </>
   );
   const userBlock = (

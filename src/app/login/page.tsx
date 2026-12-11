@@ -1,3 +1,4 @@
+import AuthShell from "@/components/AuthShell";
 import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
 import { login } from "@/app/auth-actions";
@@ -5,7 +6,7 @@ import { login } from "@/app/auth-actions";
 export default function LoginPage({ searchParams }: { searchParams: { reset?: string } }) {
   const allowSignup = process.env.ALLOW_CLINIC_SIGNUP !== "false";
   return (
-    <main className="auth-page">
+    <AuthShell>
       <div className="card auth-card">
         <h1>Sign in</h1>
         {searchParams.reset ? <p className="muted">Password updated. Sign in with your new password.</p> : null}
@@ -18,6 +19,6 @@ export default function LoginPage({ searchParams }: { searchParams: { reset?: st
           <p className="muted">New clinic? <Link href="/register">Register your clinic</Link></p>
         ) : null}
       </div>
-    </main>
+    </AuthShell>
   );
 }

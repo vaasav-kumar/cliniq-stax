@@ -1,3 +1,4 @@
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
 import { recordPurchaseAction } from "../actions";
@@ -13,6 +14,7 @@ export default async function AddMedicinesPage() {
   const existing = await listMedicines(getDb(), user.clinicId);
   return (
     <>
+      <Breadcrumbs items={[{ label: "Medicines", href: "/medicines" }, { label: "Add medicines" }]} />
       <h1>Add medicines</h1>
       <div className="grid grid-2">
         <div className="card">

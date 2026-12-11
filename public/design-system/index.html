@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harsha Vedic CRM - Design system</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+  body { min-height: 100vh; }
+  .layout { display: grid; grid-template-columns: 240px 1fr; gap: var(--space-5); padding: var(--space-5); max-width: 1280px; margin: 0 auto; }
+  .side { background: var(--lt-lilac); border-radius: var(--radius-lg); padding: var(--space-5); box-shadow: var(--depth-2); display: grid; gap: var(--space-2); align-content: start; }
+  .side h2 { font-size: var(--text-lg); margin: 0 0 var(--space-3); }
+  .main { display: grid; gap: var(--space-5); }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+  .top h1 { margin: 0; font-size: var(--text-xl); }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-4); }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--space-4); }
+  .hero { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); flex-wrap: wrap; background: linear-gradient(120deg, var(--lt-pink), var(--lt-lilac) 60%, var(--lt-sky)); }
+  .hero h2 { margin: 0 0 var(--space-2); font-size: var(--text-xl); }
+  .muted { color: var(--color-text-muted); font-size: var(--text-sm); margin: 0; }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--space-3); }
+  .swatch { border-radius: var(--radius-sm); padding: var(--space-3); min-height: 84px; font-size: var(--text-xs); font-weight: 700; box-shadow: var(--depth-1); display: flex; align-items: flex-end; }
+  .row { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; }
+  .donut { width: 140px; height: 140px; border-radius: 50%; box-shadow: var(--depth-2); background: conic-gradient(var(--ct-violet) 0 45%, #F28DB2 45% 70%, #FFC861 70% 85%, #7FD8A6 85% 95%, #8CC4FF 95%); position: relative; }
+  .donut::after { content: ""; position: absolute; inset: 28%; border-radius: 50%; background: #fff; box-shadow: inset 0 3px 6px rgba(46,26,71,.1); }
+  .avatar { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--lt-peach); box-shadow: var(--depth-2); font-size: 26px; }
+  .list-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-sm); transition: transform var(--dur-fast) var(--ease-spring), background var(--dur-fast); cursor: pointer; }
+  .list-item:hover { background: var(--lt-bg); transform: translateX(6px); }
+  .play { margin-left: auto; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--color-accent); color: #fff; font-size: 14px; box-shadow: 0 4px 0 var(--ct-violet-deep), var(--depth-1); cursor: pointer; transition: transform var(--dur-fast) var(--ease-spring); }
+  .play:hover { transform: scale(1.08); }
+  .play:active { transform: translateY(3px) scale(.96); box-shadow: 0 1px 0 var(--ct-violet-deep); }
+  @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="layout ds-scene">
+  <aside class="side" aria-label="Main navigation">
+    <div class="avatar" aria-hidden="true">🧘</div>
+    <h2>Hi, Doctor</h2>
+    <a class="ds-nav" href="#" aria-current="page">🏠 Dashboard</a>
+    <a class="ds-nav" href="#">🧑‍⚕️ Patients</a>
+    <a class="ds-nav" href="#">📅 Visits</a>
+    <a class="ds-nav" href="#">💳 Income &amp; expenses</a>
+    <a class="ds-nav" href="#">💊 Medicines</a>
+    <a class="ds-nav" href="#">⚙️ Settings</a>
+    <div class="ds-card ds-card--tint-pink" style="margin-top: var(--space-5); text-align: center;">
+      <p class="muted" style="color: var(--ct-ink); margin-bottom: var(--space-3);">Need a refresher?</p>
+      <button class="ds-btn ds-btn--sm" type="button">Open guide</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <h1>Dashboard</h1>
+      <div class="row">
+        <input class="ds-input" type="search" placeholder="Search patients, visits…" aria-label="Search" style="min-width: 260px;">
+        <button class="ds-btn ds-btn--soft" type="button">+ New visit</button>
+      </div>
+    </header>
+
+    <section class="ds-card ds-card--tint-lilac hero" data-tilt>
+      <div>
+        <h2>Good morning! ☀️</h2>
+        <p class="muted">Today has 12 visits. Two follow-ups are due.</p>
+      </div>
+      <button class="ds-btn" type="button">View schedule</button>
+    </section>
+
+    <section class="grid-4" aria-label="Key figures">
+      <article class="ds-card ds-card--tint-lilac ds-stat" data-tilt>
+        <div class="ds-stat__icon" aria-hidden="true">🩺</div>
+        <div class="ds-stat__label">Visits this week</div>
+        <div class="ds-stat__value">48</div>
+        <div class="ds-stat__delta">+12% vs last week</div>
+      </article>
+      <article class="ds-card ds-card--tint-pink ds-stat" data-tilt>
+        <div class="ds-stat__icon" aria-hidden="true">💗</div>
+        <div class="ds-stat__label">Returning patients</div>
+        <div class="ds-stat__value">312</div>
+        <div class="ds-stat__delta">+8 this month</div>
+      </article>
+      <article class="ds-card ds-card--tint-butter ds-stat" data-tilt>
+        <div class="ds-stat__icon" aria-hidden="true">💰</div>
+        <div class="ds-stat__label">Income (month)</div>
+        <div class="ds-stat__value">₹1.42L</div>
+        <div class="ds-stat__delta">+6.2%</div>
+      </article>
+      <article class="ds-card ds-card--tint-peach ds-stat" data-tilt>
+        <div class="ds-stat__icon" aria-hidden="true">📉</div>
+        <div class="ds-stat__label">Pending payments</div>
+        <div class="ds-stat__value">₹18.5K</div>
+        <div class="ds-stat__delta ds-stat__delta--down">3 visits unpaid</div>
+      </article>
+    </section>
+
+    <section class="grid-2">
+      <article class="ds-card" data-tilt>
+        <div class="row" style="justify-content: space-between;"><h3 style="margin:0">Visits by day</h3><span class="ds-badge">This week</span></div>
+        <div class="ds-bars" aria-label="Bar chart: visits per day">
+          <div class="ds-bar" style="--h: 60%; --c: var(--lt-lilac)"></div>
+          <div class="ds-bar" style="--h: 85%; --c: var(--lt-pink)"></div>
+          <div class="ds-bar" style="--h: 50%; --c: var(--lt-peach)"></div>
+          <div class="ds-bar" style="--h: 100%; --c: var(--lt-butter)"></div>
+          <div class="ds-bar" style="--h: 40%; --c: var(--lt-mint)"></div>
+          <div class="ds-bar" style="--h: 75%; --c: var(--lt-sky)"></div>
+          <div class="ds-bar" style="--h: 65%; --c: var(--lt-lilac)"></div>
+        </div>
+      </article>
+
+      <article class="ds-card" data-tilt>
+        <h3 style="margin-top:0">Treatment mix</h3>
+        <div class="row" style="justify-content: space-between;">
+          <div class="donut" role="img" aria-label="Treatment mix: Consultation 45%, Panchakarma 25%, Pain care 15%, Women's health 10%, Other 5%"></div>
+          <ul class="muted" style="list-style:none; padding:0; display:grid; gap:8px; margin:0;">
+            <li>● Consultation 45%</li>
+            <li style="color:#F28DB2">● Panchakarma 25%</li>
+            <li style="color:#C98A00">● Pain care 15%</li>
+            <li style="color:#2E9E68">● Women's health 10%</li>
+            <li style="color:#4D8FD9">● Other 5%</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <section class="grid-2">
+      <article class="ds-card" data-tilt>
+        <h3 style="margin-top:0">Recent patients</h3>
+        <div class="list-item"><div class="avatar" style="width:44px;height:44px;font-size:20px;background:var(--lt-pink)">🌸</div><div><strong>Patient A</strong><div class="muted">Panchakarma · today 10:30</div></div><button class="play" type="button" aria-label="Open Patient A">▶</button></div>
+        <div class="list-item"><div class="avatar" style="width:44px;height:44px;font-size:20px;background:var(--lt-mint)">🌿</div><div><strong>Patient B</strong><div class="muted">Consultation · today 11:15</div></div><button class="play" type="button" aria-label="Open Patient B">▶</button></div>
+        <div class="list-item"><div class="avatar" style="width:44px;height:44px;font-size:20px;background:var(--lt-sky)">☁️</div><div><strong>Patient C</strong><div class="muted">Pain care · yesterday</div></div><button class="play" type="button" aria-label="Open Patient C">▶</button></div>
+      </article>
+
+      <article class="ds-card" data-tilt>
+        <h3 style="margin-top:0">Add an expense</h3>
+        <form class="row" style="display:grid; gap:var(--space-3);" onsubmit="event.preventDefault(); this.querySelector('button').textContent='Saved ✓';">
+          <label class="ds-field">Category
+            <select class="ds-input"><option>Medicines &amp; herbs</option><option>Stall</option><option>Rent</option><option>Other</option></select>
+          </label>
+          <label class="ds-field">Amount (₹)
+            <input class="ds-input" type="number" min="1" placeholder="0">
+          </label>
+          <div class="row"><button class="ds-btn" type="submit">Save expense</button><span class="ds-badge ds-badge--peach">Pending</span></div>
+        </form>
+      </article>
+    </section>
+
+    <section class="ds-card ds-card--tint-sky row" data-tilt style="justify-content: space-between;">
+      <div class="row"><span class="ds-float" style="font-size:40px" aria-hidden="true">⭐</span><div><strong style="font-size: var(--text-lg)">Hover the cards and press the buttons</strong><p class="muted" style="margin:0">Cards tilt in 3D, buttons press down. Motion turns off if your device asks for reduced motion.</p></div></div>
+      <button class="ds-btn" type="button">Try it</button>
+    </section>
+
+    <section class="ds-card" data-tilt>
+      <h3 style="margin-top:0">Colour</h3>
+      <div class="swatches">
+        <div class="swatch" style="background:var(--lt-bg)">Lavender bg</div>
+        <div class="swatch" style="background:var(--lt-lilac)">Lilac</div>
+        <div class="swatch" style="background:var(--lt-pink)">Blush</div>
+        <div class="swatch" style="background:var(--lt-mint)">Mint</div>
+        <div class="swatch" style="background:var(--lt-peach)">Peach</div>
+        <div class="swatch" style="background:var(--lt-sky)">Sky</div>
+        <div class="swatch" style="background:var(--ct-ink);color:#fff">Ink 15.5:1</div>
+        <div class="swatch" style="background:var(--ct-violet);color:#fff">Violet 6.7:1</div>
+        <div class="swatch" style="background:var(--ct-coral);color:#fff">Coral 6.4:1</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  // 3D tilt: cards lean toward the pointer. Off for reduced motion and touch screens.
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduce && matchMedia("(hover: hover)").matches) {
+    document.querySelectorAll("[data-tilt]").forEach((el) => {
+      el.addEventListener("pointermove", (e) => {
+        const r = el.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - 0.5;
+        const y = (e.clientY - r.top) / r.height - 0.5;
+        el.style.transform = `rotateX(${(-y * 6).toFixed(2)}deg) rotateY(${(x * 8).toFixed(2)}deg) translateZ(8px)`;
+      });
+      el.addEventListener("pointerleave", () => { el.style.transform = ""; });
+    });
+  }
+</script>
+</body>
+</html>

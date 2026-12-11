@@ -1,3 +1,4 @@
+import AuthShell from "@/components/AuthShell";
 import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
 import { register } from "@/app/auth-actions";
@@ -5,17 +6,17 @@ import { register } from "@/app/auth-actions";
 export default function RegisterPage() {
   if (process.env.ALLOW_CLINIC_SIGNUP === "false") {
     return (
-      <main className="auth-page">
+      <AuthShell>
         <div className="card auth-card">
           <h1>Registration closed</h1>
           <p className="muted">New clinic sign-up is closed. Please contact the Harsha Vedic team.</p>
           <Link href="/login">Back to sign in</Link>
         </div>
-      </main>
+      </AuthShell>
     );
   }
   return (
-    <main className="auth-page">
+    <AuthShell>
       <div className="card auth-card">
         <h1>Register your clinic</h1>
         <p className="muted">You will be the admin. You can add doctors and front-desk staff afterwards.</p>
@@ -33,6 +34,6 @@ export default function RegisterPage() {
         </ActionForm>
         <p className="muted">Already registered? <Link href="/login">Sign in</Link></p>
       </div>
-    </main>
+    </AuthShell>
   );
 }

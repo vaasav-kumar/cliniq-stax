@@ -4,39 +4,60 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   Line,
   LineChart,
   Pie,
   PieChart,
   ResponsiveContainer,
-  Cell,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 
-const GREEN = "#2f6b4f";
-const GOLD = "#c7892b";
-const RED = "#b03a2e";
-const PALETTE = ["#2f6b4f", "#c7892b", "#4f8fb0", "#8e6bb0", "#b0744f", "#6c8f3a", "#b04f7d", "#5d6b62", "#3a7c7c"];
+// Colours come from the design system (public/design-system/tokens.css).
+const INCOME = "#2E9E68";  // green: money in
+const EXPENSE = "#E8607F"; // coral: money out
+const VIOLET = "#5B3BE0";  // primary
+const GOLD = "#F5B642";
+const GRID = "#E9E2FB";
+const AXIS = "#6B5E7E";
+const PALETTE = ["#5B3BE0", "#F28DB2", "#F5B642", "#2E9E68", "#4D8FD9", "#B07AE8", "#E8607F", "#7C6F91", "#3FB8AF"];
 
 export type MonthlyPoint = { month: string; income: number; expense: number; newPatients: number; visits: number };
 
 const inr = (n: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
 
+const short = (v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v));
+
+// Shared look: soft grid, muted axis labels, rounded tooltip card.
+const axis = { fontSize: 12, fill: AXIS, tickLine: false, axisLine: false } as const;
+const tooltipStyle = {
+  borderRadius: 14,
+  border: "none",
+  background: "#FFFFFF",
+  boxShadow: "0 10px 24px rgba(69, 39, 184, 0.18)",
+  padding: "10px 14px",
+  color: "#2E1A47",
+  fontSize: 13,
+} as const;
+const legendStyle = { fontSize: 13, color: AXIS, paddingTop: 8 } as const;
+const barRadius: [number, number, number, number] = [8, 8, 0, 0];
+const barRadiusH: [number, number, number, number] = [0, 8, 8, 0];
+
 export function RevenueChart({ data }: { data: MonthlyPoint[] }) {
   return (
     <ResponsiveContainer width="100%" height={280}>
-      <BarChart data={data}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e3e9e5" />
-        <XAxis dataKey="month" fontSize={12} />
-        <YAxis fontSize={12} tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} />
-        <Tooltip formatter={(v) => inr(Number(v))} />
-        <Legend />
-        <Bar dataKey="income" name="Income" fill={GREEN} />
-        <Bar dataKey="expense" name="Expenses" fill={RED} />
+      <BarChart data={data} barGap={4}>
+        <CartesianGrid strokeDasharray="4 4" stroke={GRID} vertical={false} />
+        <XAxis dataKey="month" {...axis} />
+        <YAxis {...axis} tickFormatter={short} />
+        <Tooltip formatter={(v) => inr(Number(v))} contentStyle={tooltipStyle} cursor={{ fill: "rgba(91,59,224,0.06)" }} />
+        <Legend wrapperStyle={legendStyle} iconType="circle" />
+        <Bar dataKey="income" name="Income" fill={INCOME} radius={barRadius} />
+        <Bar dataKey="expense" name="Expenses" fill={EXPENSE} radius={barRadius} />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -46,13 +67,13 @@ export function PatientsChart({ data }: { data: MonthlyPoint[] }) {
   return (
     <ResponsiveContainer width="100%" height={280}>
       <LineChart data={data}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e3e9e5" />
-        <XAxis dataKey="month" fontSize={12} />
-        <YAxis fontSize={12} allowDecimals={false} />
-        <Tooltip />
-        <Legend />
-        <Line type="monotone" dataKey="newPatients" name="New patients" stroke={GOLD} strokeWidth={2} />
-        <Line type="monotone" dataKey="visits" name="Completed visits" stroke={GREEN} strokeWidth={2} />
+        <CartesianGrid strokeDasharray="4 4" stroke={GRID} vertical={false} />
+        <XAxis dataKey="month" {...axis} />
+        <YAxis {...axis} allowDecimals={false} />
+        <Tooltip contentStyle={tooltipStyle} />
+        <Legend wrapperStyle={legendStyle} iconType="circle" />
+        <Line type="monotone" dataKey="newPatients" name="New patients" stroke={GOLD} strokeWidth={3} dot={{ r: 4, strokeWidth: 2, fill: "#fff" }} activeDot={{ r: 6 }} />
+        <Line type="monotone" dataKey="visits" name="Completed visits" stroke={VIOLET} strokeWidth={3} dot={{ r: 4, strokeWidth: 2, fill: "#fff" }} activeDot={{ r: 6 }} />
       </LineChart>
     </ResponsiveContainer>
   );
@@ -63,9 +84,9 @@ export function SourceChart({ data }: { data: { source: string; patients: number
   return (
     <ResponsiveContainer width="100%" height={280}>
       <PieChart>
-        <Tooltip />
-        <Legend />
-        <Pie data={data} dataKey="patients" nameKey="source" outerRadius={100} label>
+        <Tooltip contentStyle={tooltipStyle} />
+        <Legend wrapperStyle={legendStyle} iconType="circle" />
+        <Pie data={data} dataKey="patients" nameKey="source" innerRadius={55} outerRadius={95} paddingAngle={3} stroke="#fff" strokeWidth={3}>
           {data.map((_, i) => (
             <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
           ))}
@@ -80,11 +101,11 @@ export function ServiceChart({ data }: { data: { service: string; income: number
   return (
     <ResponsiveContainer width="100%" height={280}>
       <BarChart data={data} layout="vertical" margin={{ left: 20 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e3e9e5" />
-        <XAxis type="number" fontSize={12} tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} />
-        <YAxis type="category" dataKey="service" fontSize={12} width={120} />
-        <Tooltip formatter={(v) => inr(Number(v))} />
-        <Bar dataKey="income" name="Income" fill={GREEN} />
+        <CartesianGrid strokeDasharray="4 4" stroke={GRID} horizontal={false} />
+        <XAxis type="number" {...axis} tickFormatter={short} />
+        <YAxis type="category" dataKey="service" {...axis} width={120} />
+        <Tooltip formatter={(v) => inr(Number(v))} contentStyle={tooltipStyle} cursor={{ fill: "rgba(91,59,224,0.06)" }} />
+        <Bar dataKey="income" name="Income" fill={INCOME} radius={barRadiusH} />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -95,13 +116,13 @@ export function InventoryChart({ data }: { data: { name: string; stock: number; 
   return (
     <ResponsiveContainer width="100%" height={280}>
       <BarChart data={data} layout="vertical" margin={{ left: 20 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e3e9e5" />
-        <XAxis type="number" fontSize={12} />
-        <YAxis type="category" dataKey="name" fontSize={12} width={130} />
-        <Tooltip />
-        <Legend />
-        <Bar dataKey="stock" name="In stock" fill={GREEN} />
-        <Bar dataKey="reorder" name="Reorder at" fill={GOLD} />
+        <CartesianGrid strokeDasharray="4 4" stroke={GRID} horizontal={false} />
+        <XAxis type="number" {...axis} />
+        <YAxis type="category" dataKey="name" {...axis} width={130} />
+        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(91,59,224,0.06)" }} />
+        <Legend wrapperStyle={legendStyle} iconType="circle" />
+        <Bar dataKey="stock" name="In stock" fill={VIOLET} radius={barRadiusH} />
+        <Bar dataKey="reorder" name="Reorder at" fill={GOLD} radius={barRadiusH} />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -112,9 +133,9 @@ export function ExpenseCategoryChart({ data }: { data: { category: string; amoun
   return (
     <ResponsiveContainer width="100%" height={280}>
       <PieChart>
-        <Tooltip formatter={(v) => inr(Number(v))} />
-        <Legend />
-        <Pie data={data} dataKey="amount" nameKey="category" outerRadius={100} label>
+        <Tooltip formatter={(v) => inr(Number(v))} contentStyle={tooltipStyle} />
+        <Legend wrapperStyle={legendStyle} iconType="circle" />
+        <Pie data={data} dataKey="amount" nameKey="category" innerRadius={55} outerRadius={95} paddingAngle={3} stroke="#fff" strokeWidth={3}>
           {data.map((_, i) => (
             <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
           ))}

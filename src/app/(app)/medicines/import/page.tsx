@@ -1,3 +1,4 @@
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import Link from "next/link";
 import { requireUser } from "@/lib/session-server";
 import { can } from "@/lib/rbac";
@@ -7,6 +8,7 @@ export default async function MedicineImportChooser() {
   if (!can(user.role, "inventory:write")) return <p className="muted">You do not have access to import medicines.</p>;
   return (
     <>
+      <Breadcrumbs items={[{ label: "Medicines", href: "/medicines" }, { label: "Import medicines" }]} />
       <h1>Import medicines</h1>
       <div className="grid grid-2">
         <Link href="/medicines/import/csv" style={{ color: "inherit" }}>

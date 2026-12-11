@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { EXPENSE_CATEGORIES, formatINR } from "@/lib/domain";
+import { StatGrid, StatTile } from "@/components/StatTile";
 import { requireUser } from "@/lib/session-server";
 import { can } from "@/lib/rbac";
 import {
@@ -88,9 +89,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Reco
         <a href={download} download><button type="button" className="secondary">Download CSV</button></a>
       </div>
 
-      <nav style={{ display: "flex", gap: 20, marginBottom: 16, flexWrap: "wrap" }}>
+      <nav className="report-tabs" aria-label="Report type">
         {available.map((t) => (
-          <Link key={t} href={`/reports?type=${t}`} style={{ fontWeight: t === p.type ? 700 : 400 }}>
+          <Link key={t} href={`/reports?type=${t}`} className="report-tab" aria-current={t === p.type ? "page" : undefined}>
             {TAB_LABELS[t]}
           </Link>
         ))}
@@ -183,22 +184,13 @@ async function PatientsSection({ db, clinicId, p }: { db: Db; clinicId: number; 
   const { rows, summary } = await patientsReport(db, clinicId, p);
   return (
     <>
-      <div className="grid grid-3">
-        <div className="card">
-          <div className="stat-label">New patients</div>
-          <div className="stat-value">{summary.newCount}</div>
-          <div className="muted">{summary.newVisits} visits · {formatINR(summary.newIncome)} income</div>
-        </div>
-        <div className="card">
-          <div className="stat-label">Old patients (came back)</div>
-          <div className="stat-value">{summary.oldCount}</div>
-          <div className="muted">{summary.oldVisits} visits · {formatINR(summary.oldIncome)} income</div>
-        </div>
-        <div className="card">
-          <div className="stat-label">Total in period</div>
-          <div className="stat-value">{summary.newCount + summary.oldCount}</div>
-        </div>
-      </div>
+      <StatGrid>
+        <StatTile icon="🆕" tint="var(--lt-pink)" label="New patients" value={summary.newCount}
+          note={`${summary.newVisits} visits · ${formatINR(summary.newIncome)} income`} />
+        <StatTile icon="🔁" tint="var(--lt-butter)" label="Old patients (came back)" value={summary.oldCount}
+          note={`${summary.oldVisits} visits · ${formatINR(summary.oldIncome)} income`} />
+        <StatTile icon="👥" tint="var(--lt-sky)" label="Total in period" value={summary.newCount + summary.oldCount} />
+      </StatGrid>
       <div className="card section">
         <table>
           <thead>
@@ -247,7 +239,9 @@ async function RevenueSection({ db, clinicId, p }: { db: Db; clinicId: number; p
     const total = rows.reduce((s, r) => s + r.total, 0);
     return (
       <>
-        <div className="card"><div className="stat-label">Income ({INCOME_GROUP_LABELS[p.group]})</div><div className="stat-value pos">{formatINR(total)}</div></div>
+        <StatGrid>
+          <StatTile icon="💰" tint="var(--lt-mint)" tone="pos" label={`Income (${INCOME_GROUP_LABELS[p.group]})`} value={formatINR(total)} />
+        </StatGrid>
         <div className="card section">
           <table>
             <thead>
@@ -279,7 +273,9 @@ async function RevenueSection({ db, clinicId, p }: { db: Db; clinicId: number; p
   const total = rows.reduce((s, r) => s + r.amount, 0);
   return (
     <>
-      <div className="card"><div className="stat-label">Income ({INCOME_GROUP_LABELS[p.group]})</div><div className="stat-value pos">{formatINR(total)}</div></div>
+      <StatGrid>
+        <StatTile icon="💰" tint="var(--lt-mint)" tone="pos" label={`Income (${INCOME_GROUP_LABELS[p.group]})`} value={formatINR(total)} />
+      </StatGrid>
       <div className="card section">
         <table>
           <thead>
@@ -318,7 +314,9 @@ async function ExpensesSection({ db, clinicId, p }: { db: Db; clinicId: number; 
     const total = rows.reduce((s, r) => s + r.total, 0);
     return (
       <>
-        <div className="card"><div className="stat-label">Expenses</div><div className="stat-value neg">{formatINR(total)}</div></div>
+        <StatGrid>
+          <StatTile icon="🧾" tint="var(--lt-peach)" tone="neg" label="Expenses" value={formatINR(total)} />
+        </StatGrid>
         <div className="card section">
           <table>
             <thead>
@@ -350,7 +348,9 @@ async function ExpensesSection({ db, clinicId, p }: { db: Db; clinicId: number; 
   const total = rows.reduce((s, r) => s + r.amount, 0);
   return (
     <>
-      <div className="card"><div className="stat-label">Expenses</div><div className="stat-value neg">{formatINR(total)}</div></div>
+      <StatGrid>
+        <StatTile icon="🧾" tint="var(--lt-peach)" tone="neg" label="Expenses" value={formatINR(total)} />
+      </StatGrid>
       <div className="card section">
         <table>
           <thead>
@@ -385,14 +385,12 @@ async function ProfitSection({ db, clinicId, p }: { db: Db; clinicId: number; p:
   const { rows, totals } = await profitByMonth(db, clinicId, p);
   return (
     <>
-      <div className="grid grid-3">
-        <div className="card"><div className="stat-label">Income</div><div className="stat-value pos">{formatINR(totals.income)}</div></div>
-        <div className="card"><div className="stat-label">Expenses</div><div className="stat-value neg">{formatINR(totals.expense)}</div></div>
-        <div className="card">
-          <div className="stat-label">Profit{totals.margin !== null ? ` (${totals.margin}% margin)` : ""}</div>
-          <div className={`stat-value ${totals.profit >= 0 ? "pos" : "neg"}`}>{formatINR(totals.profit)}</div>
-        </div>
-      </div>
+      <StatGrid>
+        <StatTile icon="💰" tint="var(--lt-mint)" tone="pos" label="Income" value={formatINR(totals.income)} />
+        <StatTile icon="🧾" tint="var(--lt-peach)" tone="neg" label="Expenses" value={formatINR(totals.expense)} />
+        <StatTile icon="📈" tint="var(--lt-lilac)" tone={totals.profit >= 0 ? "pos" : "neg"}
+          label={`Profit${totals.margin !== null ? ` (${totals.margin}% margin)` : ""}`} value={formatINR(totals.profit)} />
+      </StatGrid>
       <div className="card section">
         <table>
           <thead>

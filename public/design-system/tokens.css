@@ -1,0 +1,70 @@
+/* Harsha Vedic CRM - design tokens.
+   Light colours are the primary palette (surfaces, cards, soft accents).
+   Deep plum and violet are the contrast palette (text, primary actions, emphasis).
+   All text pairs meet WCAG AA (4.5:1). */
+:root {
+  /* Primary: light */
+  --lt-bg: #F4F0FF;          /* page background, soft lavender */
+  --lt-surface: #FFFFFF;     /* cards */
+  --lt-lilac: #E4DAFF;
+  --lt-pink: #FFD9E8;
+  --lt-mint: #D5F5E7;
+  --lt-peach: #FFE3D3;
+  --lt-sky: #D8EBFF;
+  --lt-butter: #FFF3C4;
+
+  /* Secondary: contrast */
+  --ct-ink: #2E1A47;         /* body text, headings (15.5:1 on white) */
+  --ct-muted: #6B5E7E;       /* secondary text (5.9:1 on white) */
+  --ct-violet: #5B3BE0;      /* primary actions (6.7:1 with white text) */
+  --ct-violet-deep: #4527B8; /* pressed / hover */
+  --ct-coral: #B3263E;       /* errors, expenses (6.4:1 on white) */
+  --ct-green: #1E7A4C;       /* income, positive change */
+
+  /* Semantic */
+  --color-text: var(--ct-ink);
+  --color-text-muted: var(--ct-muted);
+  --color-surface: var(--lt-surface);
+  --color-bg: var(--lt-bg);
+  --color-accent: var(--ct-violet);
+  --color-danger: var(--ct-coral);
+  --color-success: var(--ct-green);
+  --color-border: #E3DCF5;
+
+  /* Typography */
+  --font-sans: "Nunito", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+  --text-2xl: 36px;
+
+  /* Space (4px base) */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px;
+
+  /* Shape */
+  --radius-sm: 12px;
+  --radius-md: 20px;
+  --radius-lg: 28px;
+  --radius-pill: 999px;
+
+  /* 3D depth: layered shadows give a soft, clay-like lift.
+     A light top edge, a soft drop shadow, and a faint bottom edge. */
+  --depth-1: inset 0 2px 0 rgba(255,255,255,.9), inset 0 -3px 0 rgba(46,26,71,.06), 0 6px 14px rgba(69,39,184,.10), 0 2px 4px rgba(46,26,71,.06);
+  --depth-2: inset 0 2px 0 rgba(255,255,255,.95), inset 0 -4px 0 rgba(46,26,71,.07), 0 14px 28px rgba(69,39,184,.14), 0 4px 8px rgba(46,26,71,.06);
+  --depth-3: inset 0 2px 0 rgba(255,255,255,.95), inset 0 -6px 0 rgba(46,26,71,.08), 0 24px 44px rgba(69,39,184,.18), 0 8px 16px rgba(46,26,71,.08);
+  --depth-pressed: inset 0 3px 6px rgba(46,26,71,.12), 0 2px 4px rgba(69,39,184,.08);
+
+  /* Motion */
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --dur-fast: 150ms;
+  --dur-base: 250ms;
+  --dur-slow: 450ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; }
+}

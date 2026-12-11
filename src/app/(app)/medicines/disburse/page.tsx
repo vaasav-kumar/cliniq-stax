@@ -1,3 +1,4 @@
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { getDb } from "@/lib/db";
 import { listDisburseStock } from "@/lib/medicines";
 import { requireUser } from "@/lib/session-server";
@@ -13,6 +14,7 @@ export default async function DisburseMedicinesPage() {
   const stock = await listDisburseStock(getDb(), user.clinicId);
   return (
     <>
+      <Breadcrumbs items={[{ label: "Medicines", href: "/medicines" }, { label: "Disburse medicines" }]} />
       <h1>Disburse medicines</h1>
       <p className="muted">
         For stalls, couriers and sales with no patient record. Stock goes down and each sale is added to income.

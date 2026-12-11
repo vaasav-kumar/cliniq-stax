@@ -1,0 +1,53 @@
+/* CSV import guide: a header with the sample download, column tiles, and a dashed upload area. */
+.card {
+  background: #fff; border-radius: var(--radius-lg); padding: var(--space-5); box-shadow: var(--depth-1);
+  display: grid; gap: var(--space-5);
+}
+
+.head { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+.icon {
+  width: 52px; height: 52px; flex: none; border-radius: var(--radius-md); display: grid; place-items: center;
+  font-size: 26px; background: var(--lt-lilac); box-shadow: var(--depth-1);
+}
+.intro { margin: 0; flex: 1; min-width: 220px; color: var(--ct-ink); font-size: var(--text-md); }
+.sample {
+  font: inherit; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap;
+  padding: 10px 18px; border-radius: var(--radius-pill); background: #fff; color: var(--ct-violet);
+  box-shadow: 0 5px 0 #d6cbf2, var(--depth-1);
+  transition: transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-fast);
+}
+.sample:hover { text-decoration: none; transform: translateY(-2px); box-shadow: 0 7px 0 #d6cbf2, var(--depth-2); }
+.sample:focus-visible { outline: 3px solid var(--lt-lilac); outline-offset: 3px; }
+
+.title { margin: 0; font-size: var(--text-md); font-weight: 800; }
+.cols { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.col {
+  display: grid; gap: 6px; align-content: start; padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm); background: var(--lt-bg);
+}
+.name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; font-weight: 700;
+  color: var(--ct-violet-deep); word-break: break-word;
+}
+.req {
+  justify-self: start; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+  padding: 3px 10px; border-radius: var(--radius-pill); background: var(--lt-pink); color: var(--ct-coral);
+}
+.help { font-size: 14px; color: var(--ct-ink); line-height: 1.45; }
+
+.note {
+  margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm);
+  background: var(--lt-butter); color: #6B4A00; font-size: 14px; font-weight: 600;
+}
+
+/* Upload area: dashed border, lilac tint, the file button sits inside. */
+.drop {
+  border: 2px dashed #C9BDF0; border-radius: var(--radius-md); padding: var(--space-5);
+  background: #FBFAFF; display: grid; gap: var(--space-4); justify-items: start;
+}
+.drop :global(form) { width: 100%; }
+
+@media (max-width: 640px) {
+  .cols { grid-template-columns: 1fr; }
+  .card { padding: var(--space-4); }
+}

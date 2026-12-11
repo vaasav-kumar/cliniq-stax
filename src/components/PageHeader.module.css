@@ -1,0 +1,26 @@
+/* Page title row with the date range filter, from the design system. Shared by the dashboard and list pages. */
+.header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-2); }
+.title { margin: 0; font-size: var(--text-xl); font-weight: 800; letter-spacing: -0.02em; }
+.range { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.rangeInput {
+  font: inherit; font-size: var(--text-sm); color: var(--color-text);
+  padding: 10px 14px; border: 2px solid transparent; border-radius: var(--radius-pill);
+  background: #fff; box-shadow: var(--depth-1);
+}
+.rangeInput:focus { outline: none; border-color: var(--ct-violet); box-shadow: 0 0 0 4px var(--lt-lilac); }
+.apply {
+  font: inherit; font-weight: 700; font-size: var(--text-sm); cursor: pointer;
+  padding: 10px 18px; border: 0; border-radius: var(--radius-pill);
+  background: var(--color-accent); color: #fff;
+  box-shadow: 0 5px 0 var(--ct-violet-deep), var(--depth-1);
+  transition: transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-fast);
+  width: auto; justify-self: auto;
+}
+.apply:hover { transform: translateY(-2px); box-shadow: 0 7px 0 var(--ct-violet-deep), var(--depth-2); }
+.apply:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ct-violet-deep), var(--depth-pressed); }
+.apply:focus-visible { outline: 3px solid var(--lt-lilac); outline-offset: 3px; }
+
+@media (max-width: 768px) {
+  .range { width: 100%; }
+  .rangeInput { flex: 1; min-width: 0; }
+}

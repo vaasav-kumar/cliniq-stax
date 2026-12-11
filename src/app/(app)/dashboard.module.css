@@ -1,0 +1,28 @@
+/* Dashboard skin, from the design system (public/design-system). Scoped to this page only.
+   Shared pieces live in src/components: PageHeader (title + date range) and StatTile (summary tiles). */
+.dash { display: grid; gap: var(--space-5); font-family: var(--font-sans); color: var(--color-text); }
+
+/* Hero: greeting band with the clinic name. */
+.hero {
+  border-radius: var(--radius-lg); padding: var(--space-5) var(--space-6);
+  background: linear-gradient(120deg, var(--lt-pink), var(--lt-lilac) 60%, var(--lt-sky));
+  box-shadow: var(--depth-2);
+}
+.heroTitle { margin: 0 0 var(--space-1); font-size: var(--text-lg); font-weight: 800; }
+.heroText { margin: 0; font-size: var(--text-sm); color: var(--ct-muted); }
+
+/* Chart panels */
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: var(--space-4); }
+.panel {
+  border-radius: var(--radius-md); padding: var(--space-5); background: var(--color-surface);
+  box-shadow: var(--depth-1); transform-style: preserve-3d;
+  transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+  min-width: 0; overflow: hidden;
+}
+.panel:hover { box-shadow: var(--depth-2); }
+.panelTitle { margin: 0 0 var(--space-3); font-size: var(--text-md); font-weight: 800; }
+
+@media (max-width: 768px) {
+  .hero { padding: var(--space-4); }
+  .panels { grid-template-columns: 1fr; }
+}

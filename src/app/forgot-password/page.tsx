@@ -1,10 +1,11 @@
+import AuthShell from "@/components/AuthShell";
 import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
 import { requestPasswordReset } from "@/app/auth-actions";
 
 export default function ForgotPasswordPage({ searchParams }: { searchParams: { sent?: string } }) {
   return (
-    <main className="auth-page">
+    <AuthShell>
       <div className="card auth-card">
         <h1>Forgot password</h1>
         {searchParams.sent ? (
@@ -20,6 +21,6 @@ export default function ForgotPasswordPage({ searchParams }: { searchParams: { s
         )}
         <p className="muted"><Link href="/login">Back to sign in</Link></p>
       </div>
-    </main>
+    </AuthShell>
   );
 }

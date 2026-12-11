@@ -1,3 +1,4 @@
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import Link from "next/link";
 import { requireUser } from "@/lib/session-server";
 import { can } from "@/lib/rbac";
@@ -7,6 +8,7 @@ export default async function BulkImportChooser() {
   if (!can(user.role, "patients:write")) return <p className="muted">You do not have access to add patients.</p>;
   return (
     <>
+      <Breadcrumbs items={[{ label: "Patients", href: "/patients" }, { label: "Bulk import" }]} />
       <h1>Bulk import</h1>
       <div className="grid grid-2">
         <Link href="/patients/import/csv" style={{ color: "inherit" }}>

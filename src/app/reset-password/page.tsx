@@ -1,3 +1,4 @@
+import AuthShell from "@/components/AuthShell";
 import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
 import { resetPassword } from "@/app/auth-actions";
@@ -6,17 +7,17 @@ export default function ResetPasswordPage({ searchParams }: { searchParams: { to
   const token = searchParams.token ?? "";
   if (!token) {
     return (
-      <main className="auth-page">
+      <AuthShell>
         <div className="card auth-card">
           <h1>Reset link invalid</h1>
           <p className="muted">This link is invalid or has expired. Request a new one.</p>
           <Link href="/forgot-password">Request a new link</Link>
         </div>
-      </main>
+      </AuthShell>
     );
   }
   return (
-    <main className="auth-page">
+    <AuthShell>
       <div className="card auth-card">
         <h1>Choose a new password</h1>
         <ActionForm action={resetPassword} submitLabel="Set new password">
@@ -25,6 +26,6 @@ export default function ResetPasswordPage({ searchParams }: { searchParams: { to
           <label>Confirm new password<input name="confirm" type="password" autoComplete="new-password" required minLength={10} /></label>
         </ActionForm>
       </div>
-    </main>
+    </AuthShell>
   );
 }

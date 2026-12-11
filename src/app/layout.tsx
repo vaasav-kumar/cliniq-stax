@@ -9,6 +9,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        {/* Design tokens (colours, spacing, depth, motion). Variables only, so existing pages look the same. */}
+        <link rel="stylesheet" href="/design-system/tokens.css" />
+      </head>
       <body>{children}</body>
     </html>
   );

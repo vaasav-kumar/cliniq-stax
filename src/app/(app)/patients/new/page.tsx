@@ -1,3 +1,4 @@
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import ActionForm from "@/components/ActionForm";
 import ApartmentFields from "@/components/ApartmentFields";
 import { addPatient } from "@/app/actions";
@@ -10,6 +11,7 @@ export default async function NewPatientPage() {
   if (!can(user.role, "patients:write")) return <p className="muted">You do not have access to add patients.</p>;
   return (
     <>
+      <Breadcrumbs items={[{ label: "Patients", href: "/patients" }, { label: "Add patient" }]} />
       <h1>Add patient</h1>
       <div className="card" style={{ maxWidth: 820 }}>
         <ActionForm action={addPatient} submitLabel="Save patient">
